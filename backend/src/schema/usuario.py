@@ -11,3 +11,9 @@ class UsuarioResponse(UsuarioBase):
   id: int
 
   model_config = ConfigDict(from_attributes=True)
+
+class UsuarioAcordeResponse(BaseModel):
+  id: int
+  nome_cifra: str
+
+  model_config = ConfigDict(from_attributes=True)

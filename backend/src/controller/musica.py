@@ -141,7 +141,7 @@ def buscar_sequencia(db: Session, graus_busca: list[str], ignorar_setimas: bool 
     reverse=True
   )
 
-  return resultados
+  return resultados[:100]
 
 def atualizar(db: Session, musica_id: int, dados: MusicaUpdate) -> Musica:
   musica = atualizar_musica(db, musica_id, dados)

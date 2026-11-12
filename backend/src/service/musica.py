@@ -37,7 +37,7 @@ def buscar_por_repertorio(db: Session, nomes_acordes: list[str], limiar_minimo: 
   acordes_usuario = {nome.strip() for nome in nomes_acordes if nome.strip()}
 
   if not acordes_usuario:
-      return []
+    return []
 
   musicas = db.query(Musica).all()
   resultados = []
@@ -89,7 +89,7 @@ def buscar_por_repertorio(db: Session, nomes_acordes: list[str], limiar_minimo: 
   # Ordena decrescente pela porcentagem da música que pode ser tocada
   resultados.sort(key=lambda item: item["porcentagem"], reverse=True)
 
-  return resultados
+  return resultados[:100]
 
 def buscar_por_sequencia(db: Session, nomes_acordes: list[str]) -> list[Musica]:
   nomes_acordes = [

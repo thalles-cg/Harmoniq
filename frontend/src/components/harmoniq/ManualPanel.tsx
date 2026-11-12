@@ -1,16 +1,13 @@
 import { useEffect, useState, useCallback } from "react";
-import { Search, X, Sparkles, ListOrdered, LayoutGrid } from "lucide-react";
-import { SongResults, type Song, type SongSearchResult } from "./SongResults";
+import { X, Sparkles, ListOrdered, LayoutGrid } from "lucide-react";
+import { SongResults, type SongSearchResult } from "./SongResults";
 
-type Acorde = {
-  id: number;
-  nome_cifra: string;
-  nome_extenso: string;
-  nota_fundamental_id: number;
-  nota_fundamental: string;
-  qualidade: string;
-  notas: number[];
-};
+import {
+  buscarAcordes,
+  buscarAcordesUsuario,
+  type Acorde,
+  type AcordeUsuario,
+} from "@/services/acorde";
 
 const GRAUS_DISPONIVEIS = [
   "I", "ii", "iii", "IV", "V", "vi", "vii",
@@ -30,15 +27,24 @@ export function ManualPanel({
   initialItems = [],
   autoSearch = false,
 }: ManualPanelProps) {
-  const [acordes, setAcordes] = useState<Acorde[]>([]);
   const [mode, setMode] = useState<"exact" | "repertoire">(initialMode);
 
   const [exactDegrees, setExactDegrees] = useState<string[]>(
-    initialMode === "exact" && initialItems.length > 0 ? initialItems : ["I", "V", "VI", "IV"]
+    initialMode === "exact" && initialItems.length > 0
+      ? initialItems
+      : ["I", "V", "VI", "IV"]
   );
+
   const [repertoireChords, setRepertoireChords] = useState<string[]>(
-    initialMode === "repertoire" && initialItems.length > 0 ? initialItems : []
+    initialMode === "repertoire" && initialItems.length > 0
+      ? initialItems
+      : []
   );
+
+  const [acordesSalvos, setAcordesSalvos] = useState<AcordeUsuario[]>([]);
+  const [todosAcordes, setTodosAcordes] = useState<Acorde[]>([]);
+  const [carregandoRepertorio, setCarregandoRepertorio] = useState(true);
+  const [erroRepertorio, setErroRepertorio] = useState<string | null>(null);
 
   const [exactSearched, setExactSearched] = useState(false);
   const [repertoireSearched, setRepertoireSearched] = useState(false);
@@ -90,14 +96,25 @@ export function ManualPanel({
   useEffect(() => {
     async function carregarAcordes() {
       try {
-        const response = await fetch(`${API_URL}/acordes/`);
-        if (!response.ok) throw new Error("Erro ao buscar acordes.");
-        const data: Acorde[] = await response.json();
-        setAcordes(data);
+        const [salvos, catalogo] = await Promise.all([
+          buscarAcordesUsuario(),
+          buscarAcordes(),
+        ]);
+
+        setAcordesSalvos(salvos);
+        setTodosAcordes(catalogo);
+
+        if (initialItems.length === 0) {
+          setRepertoireChords(salvos.map((acorde) => acorde.nome_cifra));
+        }
       } catch (error) {
         console.error("Erro ao carregar acordes:", error);
+        setErroRepertorio("Não foi possível carregar seus acordes.");
+      } finally {
+        setCarregandoRepertorio(false);
       }
     }
+
     carregarAcordes();
   }, []);
 
@@ -105,6 +122,7 @@ export function ManualPanel({
     if (initialMode) {
       setMode(initialMode);
     }
+
     if (initialItems && initialItems.length > 0) {
       if (initialMode === "repertoire") {
         setRepertoireChords(initialItems);
@@ -117,17 +135,6 @@ export function ManualPanel({
       }
     }
   }, [initialMode, initialItems, autoSearch, executarBusca]);
-
-  const acordesPorFundamental = acordes.reduce<Record<string, Acorde[]>>(
-    (grupos, acorde) => {
-      const fundamental = acorde.nota_fundamental;
-      const grupo = grupos[fundamental] ?? [];
-      grupo.push(acorde);
-      grupos[fundamental] = grupo;
-      return grupos;
-    },
-    {}
-  );
 
   const addItem = (item: string) => {
     if (mode === "exact") {
@@ -143,6 +150,14 @@ export function ManualPanel({
     } else {
       setRepertoireChords((prev) => prev.filter((_, i) => i !== index));
     }
+  };
+
+  const alternarAcordeRepertorio = (nomeCifra: string) => {
+    setRepertoireChords((atuais) =>
+      atuais.includes(nomeCifra)
+        ? atuais.filter((acorde) => acorde !== nomeCifra)
+        : [...atuais, nomeCifra]
+    );
   };
 
   const handleSearch = () => {
@@ -190,7 +205,7 @@ export function ManualPanel({
       <p className="text-sm text-muted-foreground">
         {mode === "exact"
           ? "Buscamos músicas com essa progressão de graus."
-          : "Buscamos músicas que usem apenas os acordes do seu repertório."}
+          : "Buscamos músicas que usem apenas os acordes selecionados."}
       </p>
 
       <div className="glass space-y-5 rounded-2xl p-5">
@@ -228,6 +243,7 @@ export function ManualPanel({
             <p className="mb-3 text-xs tracking-wide text-muted-foreground uppercase">
               Clique nos graus para montar a sequência:
             </p>
+
             <div className="flex flex-wrap gap-2">
               {GRAUS_DISPONIVEIS.map((grau) => (
                 <button
@@ -241,37 +257,130 @@ export function ManualPanel({
             </div>
           </div>
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
-            {Object.entries(acordesPorFundamental).map(
-              ([fundamental, acordesDaFundamental]) => (
-                <div
-                  key={fundamental}
-                  className="rounded-xl border border-border bg-background/40 p-2"
-                >
-                  <div className="rounded-lg bg-secondary py-2 text-center font-display text-lg font-semibold">
-                    {fundamental}
-                  </div>
-                  <div className="mt-2 grid grid-cols-2 gap-1.5">
-                    {acordesDaFundamental.map((acorde) => (
+          <div className="space-y-5">
+            <div className="rounded-xl border border-border bg-background/40 p-4">
+              <p className="mb-3 text-xs tracking-wide text-muted-foreground uppercase">
+                Acordes salvos no seu perfil
+              </p>
+
+              {carregandoRepertorio ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                  Carregando seus acordes...
+                </p>
+              ) : erroRepertorio ? (
+                <p className="py-4 text-center text-sm text-destructive">
+                  {erroRepertorio}
+                </p>
+              ) : acordesSalvos.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  Você ainda não cadastrou acordes no perfil.
+                </p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {acordesSalvos.map((acorde) => {
+                    const selecionado = repertoireChords.includes(acorde.nome_cifra);
+
+                    return (
                       <button
                         key={acorde.id}
-                        onClick={() => addItem(acorde.nome_cifra)}
-                        title={`Adicionar ${acorde.nome_cifra}`}
-                        className="min-w-0 rounded-md bg-muted px-2 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-violet/30 hover:text-foreground"
+                        type="button"
+                        onClick={() => alternarAcordeRepertorio(acorde.nome_cifra)}
+                        className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                          selecionado
+                            ? "bg-[image:var(--gradient-manual)] text-primary-foreground"
+                            : "bg-secondary text-secondary-foreground hover:bg-violet/40"
+                        }`}
                       >
                         {acorde.nome_cifra}
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
-              )
-            )}
+              )}
+            </div>
+
+            <div className="rounded-xl border border-border bg-background/40 p-4">
+              <p className="mb-3 text-xs tracking-wide text-muted-foreground uppercase">
+                Adicionar outros acordes
+              </p>
+
+              {carregandoRepertorio ? (
+                <p className="py-4 text-center text-sm text-muted-foreground">
+                  Carregando catálogo de acordes...
+                </p>
+              ) : (
+                <div className="space-y-5">
+                  {Object.entries(
+                    todosAcordes
+                      .filter(
+                        (acorde) =>
+                          !acordesSalvos.some((salvo) => salvo.id === acorde.id)
+                      )
+                      .reduce<Record<string, Acorde[]>>((grupos, acorde) => {
+                        const fundamental = acorde.nota_fundamental;
+
+                        if (!grupos[fundamental]) {
+                          grupos[fundamental] = [];
+                        }
+
+                        grupos[fundamental].push(acorde);
+
+                        return grupos;
+                      }, {})
+                  )
+                    .sort(([a], [b]) => {
+                      const ordemNotas = [
+                        "C", "C#", "D", "D#", "E", "F",
+                        "F#", "G", "G#", "A", "A#", "B",
+                      ];
+
+                      return ordemNotas.indexOf(a) - ordemNotas.indexOf(b);
+                    })
+                    .map(([fundamental, acordes]) => (
+                      <div key={fundamental}>
+                        <p className="mb-2 font-display text-sm font-semibold text-muted-foreground">
+                          {fundamental}
+                        </p>
+
+                        <div className="flex flex-wrap gap-2">
+                          {acordes.map((acorde) => {
+                            const selecionado = repertoireChords.includes(
+                              acorde.nome_cifra
+                            );
+
+                            return (
+                              <button
+                                key={acorde.id}
+                                type="button"
+                                onClick={() =>
+                                  alternarAcordeRepertorio(acorde.nome_cifra)
+                                }
+                                className={`rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+                                  selecionado
+                                    ? "bg-[image:var(--gradient-manual)] text-primary-foreground"
+                                    : "bg-secondary text-secondary-foreground hover:bg-violet/40"
+                                }`}
+                              >
+                                {acorde.nome_cifra}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
           </div>
         )}
 
         <button
           onClick={handleSearch}
-          disabled={loading || currentItems.length === 0}
+          disabled={
+            loading ||
+            currentItems.length === 0 ||
+            (mode === "repertoire" && carregandoRepertorio)
+          }
           className="flex w-full items-center justify-center gap-2 rounded-xl bg-[image:var(--gradient-manual)] px-6 py-3.5 font-display font-semibold text-primary-foreground shadow-[var(--shadow-glow-manual)] transition-transform hover:scale-[1.01] disabled:cursor-not-allowed disabled:opacity-50"
         >
           <Sparkles className="size-4" />
@@ -284,7 +393,11 @@ export function ManualPanel({
       </div>
 
       {mode === "exact" && exactSearched && (
-        <SongResults songs={exactSongs} searchedSequence={exactDegrees} tone="manual" />
+        <SongResults
+          songs={exactSongs}
+          searchedSequence={exactDegrees}
+          tone="manual"
+        />
       )}
 
       {mode === "repertoire" && repertoireSearched && (
