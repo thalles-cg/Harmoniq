@@ -1,10 +1,10 @@
-
 """adiciona tabela de qualidades de acordes
 
 Revision ID: 3d8de86f698e
 Revises: 9555107700ac
 """
 
+import json
 from typing import Sequence, Union
 
 from alembic import op
@@ -42,123 +42,49 @@ def upgrade() -> None:
         ["id"],
     )
 
-    qualidades = sa.table(
-        "qualidade_acorde",
-        sa.column("codigo", sa.String),
-        sa.column("nome", sa.String),
-        sa.column("descricao", sa.Text),
-        sa.column("intervalos", sa.JSON),
-    )
+    qualidades = [
+        ("maj", "Maior", "Tríade maior", [0, 4, 7]),
+        ("min", "Menor", "Tríade menor", [0, 3, 7]),
+        ("7", "Sétima dominante", "Tríade maior com sétima menor", [0, 4, 7, 10]),
+        ("9", "Nona dominante", "Acorde dominante com nona", [0, 4, 7, 10, 14]),
+        ("aug", "Aumentado", "Tríade aumentada", [0, 4, 8]),
+        ("dim", "Diminuto", "Tríade diminuta", [0, 3, 6]),
+        ("dim7", "Diminuto com sétima", "Acorde diminuto com sétima diminuta", [0, 3, 6, 9]),
+        ("hdim7", "Meio-diminuto", "Acorde meio-diminuto", [0, 3, 6, 10]),
+        ("maj6", "Maior com sexta", "Tríade maior com sexta maior", [0, 4, 7, 9]),
+        ("maj7", "Maior com sétima", "Tríade maior com sétima maior", [0, 4, 7, 11]),
+        ("min6", "Menor com sexta", "Tríade menor com sexta maior", [0, 3, 7, 9]),
+        ("min7", "Menor com sétima", "Tríade menor com sétima menor", [0, 3, 7, 10]),
+        ("min9", "Menor com nona", "Acorde menor com sétima menor e nona", [0, 3, 7, 10, 14]),
+        ("minmaj7", "Menor com sétima maior", "Tríade menor com sétima maior", [0, 3, 7, 11]),
+        ("power", "Power chord", "Acorde formado pela fundamental e quinta justa", [0, 7]),
+        ("sus2", "Suspenso com segunda", "Acorde suspenso com segunda maior", [0, 2, 7]),
+        ("sus4", "Suspenso com quarta", "Acorde suspenso com quarta justa", [0, 5, 7]),
+    ]
 
-    op.bulk_insert(
-        qualidades,
-        [
-            {
-                "codigo": "maj",
-                "nome": "Maior",
-                "descricao": "Tríade maior",
-                "intervalos": [0, 4, 7],
-            },
-            {
-                "codigo": "min",
-                "nome": "Menor",
-                "descricao": "Tríade menor",
-                "intervalos": [0, 3, 7],
-            },
-            {
-                "codigo": "7",
-                "nome": "Sétima dominante",
-                "descricao": "Tríade maior com sétima menor",
-                "intervalos": [0, 4, 7, 10],
-            },
-            {
-                "codigo": "9",
-                "nome": "Nona dominante",
-                "descricao": "Acorde dominante com nona",
-                "intervalos": [0, 4, 7, 10, 14],
-            },
-            {
-                "codigo": "aug",
-                "nome": "Aumentado",
-                "descricao": "Tríade aumentada",
-                "intervalos": [0, 4, 8],
-            },
-            {
-                "codigo": "dim",
-                "nome": "Diminuto",
-                "descricao": "Tríade diminuta",
-                "intervalos": [0, 3, 6],
-            },
-            {
-                "codigo": "dim7",
-                "nome": "Diminuto com sétima",
-                "descricao": "Acorde diminuto com sétima diminuta",
-                "intervalos": [0, 3, 6, 9],
-            },
-            {
-                "codigo": "hdim7",
-                "nome": "Meio-diminuto",
-                "descricao": "Acorde meio-diminuto",
-                "intervalos": [0, 3, 6, 10],
-            },
-            {
-                "codigo": "maj6",
-                "nome": "Maior com sexta",
-                "descricao": "Tríade maior com sexta maior",
-                "intervalos": [0, 4, 7, 9],
-            },
-            {
-                "codigo": "maj7",
-                "nome": "Maior com sétima",
-                "descricao": "Tríade maior com sétima maior",
-                "intervalos": [0, 4, 7, 11],
-            },
-            {
-                "codigo": "min6",
-                "nome": "Menor com sexta",
-                "descricao": "Tríade menor com sexta maior",
-                "intervalos": [0, 3, 7, 9],
-            },
-            {
-                "codigo": "min7",
-                "nome": "Menor com sétima",
-                "descricao": "Tríade menor com sétima menor",
-                "intervalos": [0, 3, 7, 10],
-            },
-            {
-                "codigo": "min9",
-                "nome": "Menor com nona",
-                "descricao": "Acorde menor com sétima menor e nona",
-                "intervalos": [0, 3, 7, 10, 14],
-            },
-            {
-                "codigo": "minmaj7",
-                "nome": "Menor com sétima maior",
-                "descricao": "Tríade menor com sétima maior",
-                "intervalos": [0, 3, 7, 11],
-            },
-            {
-                "codigo": "power",
-                "nome": "Power chord",
-                "descricao": "Acorde formado pela fundamental e quinta justa",
-                "intervalos": [0, 7],
-            },
-            {
-                "codigo": "sus2",
-                "nome": "Suspenso com segunda",
-                "descricao": "Acorde suspenso com segunda maior",
-                "intervalos": [0, 2, 7],
-            },
-            {
-                "codigo": "sus4",
-                "nome": "Suspenso com quarta",
-                "descricao": "Acorde suspenso com quarta justa",
-                "intervalos": [0, 5, 7],
-            },
-        ],
-    )
+    for codigo, nome, descricao, intervalos in qualidades:
+        op.execute(
+            sa.text("""
+                INSERT INTO qualidade_acorde (
+                    codigo,
+                    nome,
+                    descricao,
+                    intervalos
+                )
+                VALUES (
+                    :codigo,
+                    :nome,
+                    :descricao,
+                    CAST(:intervalos AS JSON)
+                )
+            """).bindparams(
+                codigo=codigo,
+                nome=nome,
+                descricao=descricao,
+                intervalos=json.dumps(intervalos),
+            )
+        )
 
-    # Relaciona os acordes existentes às respectivas qualidades.
     op.execute(
         sa.text("""
             UPDATE acorde
@@ -168,7 +94,6 @@ def upgrade() -> None:
         """)
     )
 
-    # Garante que todos os acordes tenham uma qualidade associada.
     op.alter_column(
         "acorde",
         "qualidade_id",
