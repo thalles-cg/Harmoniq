@@ -1,4 +1,3 @@
-# src/service/progressao_graus.py
 from sqlalchemy.orm import Session
 from src.model import Acorde, Nota
 
@@ -6,7 +5,9 @@ GRAUS_MAIOR = {
     0: "I", 1: "bII", 2: "II", 3: "bIII", 4: "III", 5: "IV",
     6: "#IV", 7: "V", 8: "bVI", 9: "VI", 10: "bVII", 11: "VII"
 }
-GRAUS_MENOR = {0: "i", 2: "ii", 3: "III", 5: "iv", 7: "v", 8: "VI", 10: "VII"}
+GRAUS_MENOR = {
+    0: "i", 2: "ii", 3: "III", 5: "iv", 7: "v", 8: "VI", 10: "VII"
+}
 
 def converter_para_grau(db: Session, nome_cifra: str, tom: str) -> str:
     """Converte um acorde para seu grau relativo em romano consultando o pitch_class no banco."""
@@ -17,7 +18,9 @@ def converter_para_grau(db: Session, nome_cifra: str, tom: str) -> str:
     eh_menor_tom = tom_limpo.endswith("m")
     nome_tonica_tom = tom_limpo[:-1] if eh_menor_tom else tom_limpo
 
-    equivalencias_bemol = {"Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#"}
+    equivalencias_bemol = {
+        "Db": "C#", "Eb": "D#", "Gb": "F#", "Ab": "G#", "Bb": "A#"
+    }
     nome_tonica_tom = equivalencias_bemol.get(nome_tonica_tom, nome_tonica_tom)
 
     nota_tom = db.query(Nota).filter(Nota.nome == nome_tonica_tom).first()
@@ -48,6 +51,6 @@ def gerar_progressao_relativa(db: Session, acordes: list[str], tom: str | None) 
     """Gera a string da progressão relativa em graus romanos."""
     if not tom:
         return " ".join(acordes)
-    
+
     graus = [converter_para_grau(db, acorde, tom) for acorde in acordes]
     return " ".join(graus)

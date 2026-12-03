@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { X, Sparkles, ListOrdered, LayoutGrid } from "lucide-react";
 import { SongResults, type SongSearchResult } from "./SongResults";
-
+import { obterToken } from "@/services/auth";
 import {
   buscarAcordes,
   buscarAcordesUsuario,
@@ -96,20 +96,26 @@ export function ManualPanel({
   useEffect(() => {
     async function carregarAcordes() {
       try {
-        const [salvos, catalogo] = await Promise.all([
-          buscarAcordesUsuario(),
-          buscarAcordes(),
-        ]);
+        const catalogo = await buscarAcordes();
 
-        setAcordesSalvos(salvos);
         setTodosAcordes(catalogo);
 
-        if (initialItems.length === 0) {
-          setRepertoireChords(salvos.map((acorde) => acorde.nome_cifra));
+        const token = obterToken();
+
+        if (token) {
+          const salvos = await buscarAcordesUsuario();
+
+          setAcordesSalvos(salvos);
+
+          if (initialItems.length === 0) {
+            setRepertoireChords(
+              salvos.map((acorde) => acorde.nome_cifra)
+            );
+          }
         }
       } catch (error) {
         console.error("Erro ao carregar acordes:", error);
-        setErroRepertorio("Não foi possível carregar seus acordes.");
+        setErroRepertorio("Não foi possível carregar os acordes.");
       } finally {
         setCarregandoRepertorio(false);
       }

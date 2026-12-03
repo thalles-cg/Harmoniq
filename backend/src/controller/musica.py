@@ -52,17 +52,33 @@ def buscar_repertorio(db: Session, nomes_acordes: list[str]) -> list[dict]:
 
 def normalizar_grau(grau: str) -> str:
   """
-  Remove extensões de sétimas/extensões temporariamente 
-  para permitir correspondência entre V7 e V, se desejado.
+  Remove as qualidades que não sejam maior ou menor,
+  preservando a distinção entre os graus maiores e menores.
   """
-  return re.sub(r"(7|maj7|m7|dim|aug|\(b5\))$", "", grau)
+  grau = grau.strip()
 
-def buscar_sequencia(db: Session, graus_busca: list[str], ignorar_setimas: bool = True) -> list[dict]:
+  acidente = grau[0] if grau.startswith(("b", "#")) else ""
+  restante = grau[1:] if acidente else grau
+
+  # Remove os sufixos das qualidades cadastradas.
+  sufixos = ("dim7", "aug", "dim", "maj", "min", "9", "7")
+
+  for sufixo in sufixos:
+    if restante.endswith(sufixo):
+      restante = restante[:-len(sufixo)]
+      break
+
+  return acidente + restante
+
+def buscar_sequencia(db: Session, graus_busca: list[str], ignorar_qualidades: bool = True) -> list[dict]:
   """
-  Busca músicas por similaridade local entre progressões relativas (janela deslizante),
-  retornando a maior similaridade encontrada e a quantidade de ocorrências do trecho.
+  Busca músicas por similaridade local entre progressões relativas
+  (janela deslizante), retornando a maior similaridade encontrada
+  e a quantidade de ocorrências do trecho.
   """
-  graus_busca_limpos = [grau.strip() for grau in graus_busca if grau.strip()]
+  graus_busca_limpos = [
+    grau.strip() for grau in graus_busca if grau.strip()
+  ]
 
   if not graus_busca_limpos:
     raise HTTPException(
@@ -70,8 +86,10 @@ def buscar_sequencia(db: Session, graus_busca: list[str], ignorar_setimas: bool 
       detail="Informe pelo menos um grau para pesquisar."
     )
 
-  if ignorar_setimas:
-    graus_busca_comparacao = [normalizar_grau(g) for g in graus_busca_limpos]
+  if ignorar_qualidades:
+    graus_busca_comparacao = [
+      normalizar_grau(g) for g in graus_busca_limpos
+    ]
   else:
     graus_busca_comparacao = graus_busca_limpos
 
@@ -89,9 +107,11 @@ def buscar_sequencia(db: Session, graus_busca: list[str], ignorar_setimas: bool 
       continue
 
     progressao_original = musica.progressao_relativa.split()
-    
-    if ignorar_setimas:
-      progressao_musica = [normalizar_grau(g) for g in progressao_original]
+
+    if ignorar_qualidades:
+      progressao_musica = [
+        normalizar_grau(g) for g in progressao_original
+      ]
     else:
       progressao_musica = progressao_original
 
@@ -103,28 +123,33 @@ def buscar_sequencia(db: Session, graus_busca: list[str], ignorar_setimas: bool 
     maior_similaridade = 0.0
     ocorrencias_exatas = 0
 
-    # Se a música tem menos acordes que a busca, compara diretamente
     if tam_musica < tam_busca:
-      distancia = levenshtein_distance(graus_busca_comparacao, progressao_musica)
+      distancia = levenshtein_distance(
+        graus_busca_comparacao,
+        progressao_musica
+      )
+
       similaridade = (1 - distancia / tam_busca) * 100
       similaridade = max(0.0, similaridade)
-      
+
       if similaridade > 0:
         maior_similaridade = similaridade
         if similaridade >= 100.0:
           ocorrencias_exatas = 1
     else:
-      # Percorre a música em janelas do tamanho da busca
       for i in range(tam_musica - tam_busca + 1):
         janela = progressao_musica[i : i + tam_busca]
 
-        distancia = levenshtein_distance(graus_busca_comparacao, janela)
+        distancia = levenshtein_distance(
+          graus_busca_comparacao,
+          janela
+        )
+
         similaridade_janela = (1 - distancia / tam_busca) * 100
 
         if similaridade_janela > maior_similaridade:
           maior_similaridade = similaridade_janela
 
-        # Incrementa a contagem APENAS se a sequência for 100% idêntica
         if similaridade_janela >= 100.0:
           ocorrencias_exatas += 1
 
@@ -135,9 +160,11 @@ def buscar_sequencia(db: Session, graus_busca: list[str], ignorar_setimas: bool 
         "ocorrencias": ocorrencias_exatas,
       })
 
-  # Ordena primariamente por similaridade (decrescente) e secundariamente por ocorrências (decrescente)
   resultados.sort(
-    key=lambda resultado: (resultado["similaridade"], resultado["ocorrencias"]),
+    key=lambda resultado: (
+      resultado["similaridade"],
+      resultado["ocorrencias"]
+    ),
     reverse=True
   )
 
