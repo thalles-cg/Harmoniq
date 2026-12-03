@@ -12,6 +12,10 @@ from .nota import Nota
 from .usuario import Usuario
 from .usuario_acorde import UsuarioAcorde
 from .musica_interrupcao import MusicaInterrupcao
+from .solicitacao_musica import SolicitacaoMusica
+from .solicitacao_musica_acorde import SolicitacaoMusicaAcorde
+from .solicitacao_acorde import SolicitacaoAcorde
+from src.model.qualidade_acorde import QualidadeAcorde
 
 __all__ = [
   "Album",
@@ -27,5 +31,9 @@ __all__ = [
   "MusicaInterrupcao",
   "Nota",
   "Usuario",
-  "UsuarioAcorde"
+  "UsuarioAcorde",
+  "SolicitacaoMusica",
+  "SolicitacaoMusicaAcorde",
+  "SolicitacaoAcorde",
+  "QualidadeAcorde"
 ]

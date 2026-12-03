@@ -4,7 +4,7 @@ class AcordeBase(BaseModel):
   nome_cifra: str
   nome_extenso: str
   nota_fundamental_id: int
-  qualidade: str
+  qualidade_id: int
   notas: list[int]
 
 class AcordeCreate(AcordeBase):
@@ -14,7 +14,7 @@ class AcordeUpdate(BaseModel):
   nome_cifra: str | None = None
   nome_extenso: str | None = None
   nota_fundamental_id: int | None = None
-  qualidade: str | None = None
+  qualidade_id: int | None = None
   notas: list[int] | None = None
 
 class AcordeResponse(AcordeBase):

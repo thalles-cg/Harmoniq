@@ -9,9 +9,10 @@ class Acorde(Base):
   nome_cifra: Mapped[str] = mapped_column(String(50))
   nome_extenso: Mapped[str] = mapped_column(String(100))
   nota_fundamental_id: Mapped[int] = mapped_column(ForeignKey("nota.id"))
-  qualidade: Mapped[str] = mapped_column(String(50))
+  qualidade_id: Mapped[int] = mapped_column(ForeignKey("qualidade_acorde.id"),nullable=False)
 
   notas: Mapped[list["AcordeNota"]] = relationship(back_populates="acorde")
   musicas: Mapped[list["MusicaAcorde"]] = relationship(back_populates="acorde")
   usuarios: Mapped[list["UsuarioAcorde"]] = relationship(back_populates="acorde")
   nota_fundamental: Mapped["Nota"] = relationship(foreign_keys=[nota_fundamental_id])
+  qualidade_acorde: Mapped["QualidadeAcorde"] = relationship(back_populates="acordes")

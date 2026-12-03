@@ -9,6 +9,7 @@ class UsuarioCreate(UsuarioBase):
 
 class UsuarioResponse(UsuarioBase):
   id: int
+  papel: str
 
   model_config = ConfigDict(from_attributes=True)
 

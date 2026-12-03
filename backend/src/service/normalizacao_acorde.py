@@ -1,4 +1,5 @@
 import re
+import unicodedata
 
 NOTAS = {
     "C": "C",
@@ -48,8 +49,15 @@ SUFIXOS = {
     "2": "sus2",
     "5": "5",
     "9": "9",
-    "m9": "m9"
+    "m9": "m9",
 }
+
+def remover_caracteres_invisiveis(texto: str) -> str:
+    return "".join(
+        caractere
+        for caractere in texto
+        if unicodedata.category(caractere) != "Cf"
+    )
 
 def remover_baixo_inversao(cifra: str) -> str:
     """Remove o baixo de uma inversão, sem cortar barras dentro de parênteses."""
@@ -67,10 +75,10 @@ def remover_baixo_inversao(cifra: str) -> str:
 
 
 def normalizar_acorde(cifra: str) -> str | None:
+    cifra = remover_caracteres_invisiveis(cifra)
     cifra = cifra.strip()
     cifra = cifra.strip(" \t\r\n|,;[]")
 
-    # Exemplos: Fm/C -> Fm; G7(13)/F -> G7(13).
     cifra = remover_baixo_inversao(cifra)
 
     resultado = re.fullmatch(
@@ -84,10 +92,10 @@ def normalizar_acorde(cifra: str) -> str | None:
     fundamental, sufixo = resultado.groups()
 
     nota = NOTAS.get(fundamental)
+
     if nota is None:
         return None
 
-    # Padroniza algumas variações de escrita.
     sufixo = sufixo.replace("−", "-")
     sufixo = sufixo.replace("º", "°")
 
@@ -97,41 +105,92 @@ def normalizar_acorde(cifra: str) -> str | None:
         sufixo,
         flags=re.IGNORECASE,
     )
+
     if meio_diminuto:
         return nota + "m7(b5)"
 
-    # Acordes dominantes com extensões:
-    # D7(9), G7(13), A7(13-), C7(4/9) -> acorde-base 7.
+    # Dominantes com extensões: D7(9), G7(13) -> D7, G7.
     dominante_estendido = re.fullmatch(
         r"7\s*\([^()]*\)",
         sufixo,
     )
+
     if dominante_estendido:
         return nota + "7"
 
-    # Acordes menores com extensões:
-    # Em7(9) -> Em7; Am7(11) -> Am7.
+    # Menores com extensões: Em7(9), Am7(11) -> Em7, Am7.
     menor_estendido = re.fullmatch(
         r"m7\s*\([^()]*\)",
         sufixo,
     )
+
     if menor_estendido:
         return nota + "m7"
 
-    # Acorde de sétima com quarta suspensa:
-    # E4(7) -> Esus4, a aproximação disponível no catálogo.
+    # E4(7) -> Esus4.
     if re.fullmatch(r"4\s*\(\s*7\s*\)", sufixo):
         return nota + "sus4"
 
     if re.fullmatch(r"7\s*\(\s*4\s*\)", sufixo):
         return nota + "7sus4"
-    # Outras cifras com extensões entre parênteses não são
-    # simplificadas automaticamente.
-    # Acordes com sus4 ou extensões tipo 7(4):
 
-    qualidade = SUFIXOS.get(sufixo)
-
-    if qualidade is None:
-        return None
+    # Padroniza sufixos conhecidos.
+    # Sufixos desconhecidos são preservados para permitir
+    # que o administrador cadastre novas qualidades.
+    qualidade = SUFIXOS.get(sufixo, sufixo)
 
     return nota + qualidade
+
+def interpretar_acorde_solicitacao(
+    cifra: str,
+) -> tuple[str, str] | None:
+    """
+    Identifica a nota fundamental e preserva o sufixo
+    original para avaliação do administrador.
+
+    Não valida se a qualidade existe ou se é musicalmente válida.
+    """
+    if not isinstance(cifra, str):
+        return None
+
+    cifra = remover_caracteres_invisiveis(cifra)
+    cifra = cifra.strip()
+    cifra = remover_baixo_inversao(cifra)
+
+    resultado = re.fullmatch(
+        r"([A-G](?:#|b)?)(.*)",
+        cifra,
+    )
+
+    if resultado is None:
+        return None
+
+    fundamental, sufixo = resultado.groups()
+
+    nota = NOTAS.get(fundamental)
+
+    if nota is None:
+        return None
+
+    sufixo = sufixo.replace("−", "-")
+    sufixo = sufixo.replace("º", "°")
+
+    return nota, sufixo
+
+def normalizar_cifra_solicitacao(cifra: str) -> str | None:
+    """
+    Normaliza apenas a fundamental e os aliases conhecidos.
+
+    Preserva sufixos desconhecidos e extensões para que
+    possam ser avaliados pelo administrador.
+    """
+    interpretacao = interpretar_acorde_solicitacao(cifra)
+
+    if interpretacao is None:
+        return None
+
+    fundamental, sufixo = interpretacao
+
+    sufixo_normalizado = SUFIXOS.get(sufixo, sufixo)
+
+    return fundamental + sufixo_normalizado

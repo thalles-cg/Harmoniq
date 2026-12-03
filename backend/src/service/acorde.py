@@ -1,5 +1,5 @@
 from sqlalchemy.orm import Session
-from src.model import Acorde, AcordeNota, Nota
+from src.model import Acorde, AcordeNota, Nota, QualidadeAcorde
 from src.schema.acorde import AcordeCreate, AcordeUpdate
 
 def criar_acorde(db: Session, dados: AcordeCreate) -> Acorde | None:
@@ -8,6 +8,13 @@ def criar_acorde(db: Session, dados: AcordeCreate) -> Acorde | None:
   ).first()
 
   if nota_fundamental is None:
+    return None
+
+  qualidade = db.query(QualidadeAcorde).filter(
+    QualidadeAcorde.id == dados.qualidade_id
+  ).first()
+
+  if qualidade is None:
     return None
 
   notas = db.query(Nota).filter(
@@ -21,7 +28,7 @@ def criar_acorde(db: Session, dados: AcordeCreate) -> Acorde | None:
     nome_cifra=dados.nome_cifra,
     nome_extenso=dados.nome_extenso,
     nota_fundamental_id=dados.nota_fundamental_id,
-    qualidade=dados.qualidade
+    qualidade_id=dados.qualidade_id,
   )
 
   db.add(novo_acorde)
@@ -69,8 +76,15 @@ def atualizar_acorde(db: Session, acorde_id: int, dados: AcordeUpdate) -> Acorde
   if dados.nome_extenso is not None:
     acorde.nome_extenso = dados.nome_extenso
 
-  if dados.qualidade is not None:
-    acorde.qualidade = dados.qualidade
+  if dados.qualidade_id is not None:
+    qualidade = db.query(QualidadeAcorde).filter(
+      QualidadeAcorde.id == dados.qualidade_id
+    ).first()
+
+    if qualidade is None:
+      return None
+
+    acorde.qualidade_id = dados.qualidade_id
 
   if dados.notas is not None:
     notas = db.query(Nota).filter(
