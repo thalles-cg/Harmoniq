@@ -10,7 +10,9 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CadastroRouteImport } from './routes/cadastro'
+import { Route as ContribuirRouteImport } from './routes/contribuir'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as PerfilRouteImport } from './routes/perfil'
 import { Route as MusicaIdRouteImport } from './routes/musica.$id'
@@ -20,9 +22,19 @@ const IndexRoute = IndexRouteImport.update({
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRoute = AdminRouteImport.update({
+  id: '/admin',
+  path: '/admin',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const CadastroRoute = CadastroRouteImport.update({
   id: '/cadastro',
   path: '/cadastro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ContribuirRoute = ContribuirRouteImport.update({
+  id: '/contribuir',
+  path: '/contribuir',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -43,14 +55,18 @@ const MusicaIdRoute = MusicaIdRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/cadastro': typeof CadastroRoute
+  '/contribuir': typeof ContribuirRoute
   '/login': typeof LoginRoute
   '/perfil': typeof PerfilRoute
   '/musica/$id': typeof MusicaIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/cadastro': typeof CadastroRoute
+  '/contribuir': typeof ContribuirRoute
   '/login': typeof LoginRoute
   '/perfil': typeof PerfilRoute
   '/musica/$id': typeof MusicaIdRoute
@@ -58,22 +74,48 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/admin': typeof AdminRoute
   '/cadastro': typeof CadastroRoute
+  '/contribuir': typeof ContribuirRoute
   '/login': typeof LoginRoute
   '/perfil': typeof PerfilRoute
   '/musica/$id': typeof MusicaIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/cadastro' | '/login' | '/perfil' | '/musica/$id'
+  fullPaths:
+    | '/'
+    | '/admin'
+    | '/cadastro'
+    | '/contribuir'
+    | '/login'
+    | '/perfil'
+    | '/musica/$id'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/cadastro' | '/login' | '/perfil' | '/musica/$id'
-  id: '__root__' | '/' | '/cadastro' | '/login' | '/perfil' | '/musica/$id'
+  to:
+    | '/'
+    | '/admin'
+    | '/cadastro'
+    | '/contribuir'
+    | '/login'
+    | '/perfil'
+    | '/musica/$id'
+  id:
+    | '__root__'
+    | '/'
+    | '/admin'
+    | '/cadastro'
+    | '/contribuir'
+    | '/login'
+    | '/perfil'
+    | '/musica/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AdminRoute: typeof AdminRoute
   CadastroRoute: typeof CadastroRoute
+  ContribuirRoute: typeof ContribuirRoute
   LoginRoute: typeof LoginRoute
   PerfilRoute: typeof PerfilRoute
   MusicaIdRoute: typeof MusicaIdRoute
@@ -88,11 +130,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin': {
+      id: '/admin'
+      path: '/admin'
+      fullPath: '/admin'
+      preLoaderRoute: typeof AdminRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/cadastro': {
       id: '/cadastro'
       path: '/cadastro'
       fullPath: '/cadastro'
       preLoaderRoute: typeof CadastroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/contribuir': {
+      id: '/contribuir'
+      path: '/contribuir'
+      fullPath: '/contribuir'
+      preLoaderRoute: typeof ContribuirRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -121,7 +177,9 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AdminRoute: AdminRoute,
   CadastroRoute: CadastroRoute,
+  ContribuirRoute: ContribuirRoute,
   LoginRoute: LoginRoute,
   PerfilRoute: PerfilRoute,
   MusicaIdRoute: MusicaIdRoute,

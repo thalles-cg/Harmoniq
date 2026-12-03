@@ -7,6 +7,7 @@ import {
   ChevronDown,
   ArrowLeft,
   Music,
+  Music2,
   LogIn,
   LogOut,
   User,
@@ -42,6 +43,7 @@ type Mode = "split" | "manual" | "audio";
 function Home() {
   const [mode, setMode] = useState<Mode>("split");
   const [autenticado, setAutenticado] = useState(false);
+  const [ehAdmin, setEhAdmin] = useState(false);
 
   const [manualSubMode, setManualSubMode] = useState<"exact" | "repertoire">("exact");
   const [manualInitialItems, setManualInitialItems] = useState<string[]>([]);
@@ -49,9 +51,15 @@ function Home() {
 
   useEffect(() => {
     async function verificarAutenticacao() {
-      const usuario = await buscarUsuarioAutenticado();
+      try {
+        const usuario = await buscarUsuarioAutenticado();
 
-      setAutenticado(usuario !== null);
+        setAutenticado(usuario !== null);
+        setEhAdmin(usuario?.papel === "ADMIN");
+      } catch {
+        setAutenticado(false);
+        setEhAdmin(false);
+      }
     }
 
     verificarAutenticacao();
@@ -89,6 +97,23 @@ function Home() {
         {autenticado ? (
           <div className="pointer-events-auto flex items-center gap-2">
             <Link
+              to="/contribuir"
+              className="flex items-center gap-2 rounded-full bg-background/50 px-4 py-2 text-sm font-medium backdrop-blur-md transition-colors hover:bg-background/70"
+            >
+              <Music2 className="size-4 text-emerald" />
+              {ehAdmin && (
+                <Link
+                  to="/admin"
+                  className="flex items-center gap-2 rounded-full bg-background/50 px-4 py-2 text-sm font-medium backdrop-blur-md transition-colors hover:bg-background/70"
+                >
+                  <User className="size-4 text-emerald" />
+                  <span>Painel administrativo</span>
+                </Link>
+              )}
+              <span>Contribuir</span>
+            </Link>
+
+            <Link
               to="/perfil"
               className="flex items-center gap-2 rounded-full bg-background/50 px-4 py-2 text-sm font-medium backdrop-blur-md transition-colors hover:bg-background/70"
             >
@@ -100,6 +125,7 @@ function Home() {
               onClick={() => {
                 logout();
                 setAutenticado(false);
+                setEhAdmin(false);
               }}
               className="flex items-center gap-2 rounded-full bg-background/50 px-4 py-2 text-sm font-medium backdrop-blur-md transition-colors hover:bg-background/70"
             >
