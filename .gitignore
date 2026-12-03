@@ -1,5 +1,4 @@
-@'
-# Ambientes virtuais Python
+﻿# Ambientes virtuais Python
 .venv/
 .venv-*/
 
@@ -15,4 +14,3 @@ __pycache__/
 # Arquivos gerados durante testes
 probabilities_*.npy
 transcricoes_teste/
-'@ | Set-Content -Encoding utf8 .gitignore
