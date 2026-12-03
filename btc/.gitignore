@@ -1,0 +1,16 @@
+﻿# Ambientes virtuais Python
+.venv/
+.venv-*/
+
+# Cache Python
+__pycache__/
+**/__pycache__/
+*.py[cod]
+
+# Variáveis de ambiente
+.env
+.env.*
+
+# Arquivos gerados durante testes
+probabilities_*.npy
+transcricoes_teste/
