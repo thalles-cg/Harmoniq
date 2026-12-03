@@ -10,6 +10,7 @@ import {
 
 import { buscarUsuarioAutenticado } from "@/services/auth";
 import { buscarAcordes, type Acorde } from "@/services/acorde";
+import { buscarNotas, type Nota } from "@/services/nota";
 import {
   criarSolicitacaoMusica,
   type SolicitacaoMusicaResponse,
@@ -38,6 +39,69 @@ function normalizarCifra(cifra: string) {
     .trim()
     .toLowerCase();
 }
+
+function ehMarcacaoDeSecao(texto: string) {
+  const normalizado = normalizarCifra(texto);
+
+  return /^(intro|introdução|introducao|verso|refrão|refrao|pré-refrão|pre-refrão|pre-refrao|ponte|solo|final|instrumental|abertura|primeira parte|segunda parte|terceira parte|refrão \d+|refrao \d+|parte [a-z0-9]+)$/i.test(
+    normalizado
+  );
+}
+
+function pareceCifra(texto: string) {
+  const conteudo = texto.trim();
+
+  if (!conteudo || ehMarcacaoDeSecao(conteudo)) {
+    return false;
+  }
+
+  const partes = conteudo.split("/");
+
+  if (partes.length > 2) {
+    return false;
+  }
+
+  const acorde = partes[0]?.trim() ?? "";
+
+  return /^[A-Ga-g](?:#|b)?[A-Za-z0-9()+\-#b°ºøΔ]*$/.test(
+    acorde
+  );
+}
+
+function interpretarCifra(cifra: string) {
+  const partes = cifra
+    .replace(/[\u200B-\u200D\uFEFF]/g, "")
+    .trim()
+    .split("/");
+
+  if (partes.length > 2) {
+    return {
+      acorde: "",
+      baixo: null,
+      baixoInvalido: true,
+    };
+  }
+
+  const acorde = partes[0]?.trim() ?? "";
+
+  if (partes.length === 1) {
+    return {
+      acorde,
+      baixo: null,
+      baixoInvalido: false,
+    };
+  }
+
+  const baixo = partes[1]?.trim() ?? "";
+  const baixoValido = /^[A-Ga-g](?:#|b)?$/.test(baixo);
+
+  return {
+    acorde,
+    baixo: baixoValido ? baixo : null,
+    baixoInvalido: !baixoValido,
+  };
+}
+
 function Contribuir() {
   const navigate = useNavigate();
 
@@ -47,6 +111,7 @@ function Contribuir() {
   const [letra, setLetra] = useState("");
 
   const [acordes, setAcordes] = useState<Acorde[]>([]);
+  const [notas, setNotas] = useState<Nota[]>([]);
   const [acordesSolicitados, setAcordesSolicitados] = useState<Set<string>>(
     new Set()
   );
@@ -71,13 +136,15 @@ function Contribuir() {
           return;
         }
 
-        const [catalogo, solicitacoes] = await Promise.all([
+        const [catalogo, catalogoNotas, solicitacoes] = await Promise.all([
           buscarAcordes(),
+          buscarNotas(),
           listarMinhasSolicitacoesAcordes(),
         ]);
 
         if (ativo) {
           setAcordes(catalogo);
+          setNotas(catalogoNotas);
 
           const pendentes = new Set(
             solicitacoes
@@ -111,12 +178,12 @@ function Contribuir() {
     };
   }, [navigate]);
 
-  // Extrai todas as ocorrências de cifras entre colchetes,
-  // mantendo a ordem e as repetições.
+  // Extrai somente os conteúdos entre colchetes que possuem formato de cifra.
+  // Marcações como [Refrão] e [Primeira Parte] são ignoradas.
   const cifrasNaLetra = Array.from(
     letra.matchAll(/\[([^\]]+)\]/g),
     (match) => match[1]?.trim() ?? ""
-  ).filter(Boolean);
+  ).filter(pareceCifra);
 
   // Lista sem repetição apenas para exibir os estados na interface.
   const cifrasUnicas = [
@@ -134,15 +201,62 @@ function Contribuir() {
     ])
   );
 
-  const acordesDesconhecidos = cifrasUnicas.filter(
-    (cifra) => !acordesPorNome.has(normalizarCifra(cifra))
+  const notasPorNome = new Map(
+    notas.map((nota) => [
+      normalizarCifra(nota.nome),
+      nota,
+    ])
   );
+
+  // Verifica os acordes principais, sem considerar o baixo.
+  const acordesDesconhecidos = [
+    ...new Set(
+      cifrasUnicas
+        .map(interpretarCifra)
+        .filter(
+          (item) =>
+            item.acorde &&
+            !acordesPorNome.has(normalizarCifra(item.acorde))
+        )
+        .map((item) => item.acorde)
+    ),
+  ];
+
+  // Identifica baixos com formato inválido.
+  const baixosInvalidos = cifrasUnicas.filter(
+    (cifra) => interpretarCifra(cifra).baixoInvalido
+  );
+
+  // Identifica notas válidas na escrita, mas ausentes do catálogo.
+  const baixosDesconhecidos = cifrasUnicas.filter((cifra) => {
+    const interpretada = interpretarCifra(cifra);
+
+    return (
+      !interpretada.baixoInvalido &&
+      interpretada.baixo !== null &&
+      !notasPorNome.has(normalizarCifra(interpretada.baixo))
+    );
+  });
 
   // A sequência é derivada diretamente das cifras da letra.
   // Repetições são preservadas.
-  const acordeIds = cifrasNaLetra
-    .map((cifra) => acordesPorNome.get(normalizarCifra(cifra))?.id)
-    .filter((id): id is number => id !== undefined);
+  const acordesOcorrencias = cifrasNaLetra.map((cifra) => {
+    const interpretada = interpretarCifra(cifra);
+
+    const acorde = acordesPorNome.get(
+      normalizarCifra(interpretada.acorde)
+    );
+
+    const notaBaixo =
+      interpretada.baixo !== null
+        ? notasPorNome.get(normalizarCifra(interpretada.baixo))
+        : undefined;
+
+    return {
+      acorde_id: acorde?.id,
+      nota_baixo_id: notaBaixo?.id ?? null,
+    };
+  });
 
   async function handleSolicitarAcorde(cifra: string) {
     setErro("");
@@ -180,6 +294,20 @@ function Contribuir() {
       return;
     }
 
+    if (baixosInvalidos.length > 0) {
+      setErro(
+        `Existem baixos com formato inválido: ${baixosInvalidos.join(", ")}. Informe apenas uma nota após a barra, como [Em/C].`
+      );
+      return;
+    }
+
+    if (baixosDesconhecidos.length > 0) {
+      setErro(
+        `As seguintes notas de baixo não foram encontradas no catálogo: ${baixosDesconhecidos.join(", ")}.`
+      );
+      return;
+    }
+
     if (acordesDesconhecidos.length > 0) {
       setErro(
         "Existem acordes que ainda não estão disponíveis no catálogo. Solicite a inclusão e aguarde a aprovação."
@@ -187,7 +315,11 @@ function Contribuir() {
       return;
     }
 
-    if (acordeIds.length !== cifrasNaLetra.length) {
+    if (
+      acordesOcorrencias.some(
+        (item) => item.acorde_id === undefined
+      )
+    ) {
       setErro(
         "Não foi possível identificar todos os acordes da letra. Verifique as cifras informadas."
       );
@@ -202,7 +334,10 @@ function Contribuir() {
         artista_nome: artista.trim(),
         letra: letra.trim(),
         tom: tom.trim() || null,
-        acorde_ids: acordeIds,
+        acordes: acordesOcorrencias.map((item) => ({
+          acorde_id: item.acorde_id!,
+          nota_baixo_id: item.nota_baixo_id,
+        })),
       });
 
       setSolicitacaoCriada(resultado);
@@ -385,7 +520,7 @@ function Contribuir() {
                   required
                   rows={10}
                   placeholder={
-                    "Digite a letra e coloque as cifras entre colchetes.\n\n[C] Primeira frase\n[Am] Segunda frase\n[F] Terceira frase\n[G] Quarta frase"
+                    "Digite a letra e coloque as cifras entre colchetes.\n\n[C] Primeira frase\n[Am] Segunda frase\n[F] Terceira frase\n[G] Quarta frase\n\nExemplo com baixo: [Em/C]"
                   }
                   className="w-full resize-y rounded-xl border border-border bg-background/50 px-4 py-3 text-sm leading-relaxed outline-none transition focus:ring-2 focus:ring-ring"
                 />
@@ -403,12 +538,20 @@ function Contribuir() {
                   ) : (
                     <div className="space-y-2">
                       {cifrasUnicas.map((cifra) => {
+                        const interpretada = interpretarCifra(cifra);
+
                         const disponivel = acordesPorNome.has(
-                          normalizarCifra(cifra)
+                          normalizarCifra(interpretada.acorde)
                         );
 
+                        const baixoDisponivel =
+                          interpretada.baixo === null ||
+                          notasPorNome.has(
+                            normalizarCifra(interpretada.baixo)
+                          );
+
                         const solicitada = acordesSolicitados.has(
-                          normalizarCifra(cifra)
+                          normalizarCifra(interpretada.acorde)
                         );
 
                         return (
@@ -420,10 +563,18 @@ function Contribuir() {
                               {cifra}
                             </span>
 
-                            {disponivel ? (
+                            {interpretada.baixoInvalido ? (
+                              <span className="text-xs font-medium text-destructive">
+                                Baixo inválido
+                              </span>
+                            ) : disponivel && baixoDisponivel ? (
                               <span className="flex items-center gap-1.5 text-xs font-medium text-emerald">
                                 <Check className="size-3.5" />
                                 Acorde disponível
+                              </span>
+                            ) : disponivel && !baixoDisponivel ? (
+                              <span className="text-xs font-medium text-amber-600">
+                                Nota de baixo não encontrada
                               </span>
                             ) : solicitada ? (
                               <span className="flex items-center gap-1.5 text-xs font-medium text-amber-600">
@@ -434,10 +585,12 @@ function Contribuir() {
                               <button
                                 type="button"
                                 disabled={solicitandoAcorde !== ""}
-                                onClick={() => handleSolicitarAcorde(cifra)}
+                                onClick={() =>
+                                  handleSolicitarAcorde(interpretada.acorde)
+                                }
                                 className="rounded-lg border border-border px-3 py-2 text-xs font-medium transition-colors hover:bg-background disabled:cursor-not-allowed disabled:opacity-50"
                               >
-                                {solicitandoAcorde === cifra
+                                {solicitandoAcorde === interpretada.acorde
                                   ? "Enviando..."
                                   : "Solicitar inclusão"}
                               </button>
@@ -450,9 +603,11 @@ function Contribuir() {
 
                   {cifrasNaLetra.length > 0 && (
                     <p className="text-xs text-muted-foreground">
-                      {acordesDesconhecidos.length === 0
-                        ? `${cifrasNaLetra.length} ocorrências identificadas. Todos os acordes estão disponíveis no catálogo.`
-                        : `${acordesDesconhecidos.length} ${acordesDesconhecidos.length === 1 ? "acorde ainda não está disponível" : "acordes ainda não estão disponíveis"} no catálogo.`}
+                      {acordesDesconhecidos.length === 0 &&
+                      baixosInvalidos.length === 0 &&
+                      baixosDesconhecidos.length === 0
+                        ? `${cifrasNaLetra.length} ocorrências identificadas. Todos os acordes e baixos estão disponíveis no catálogo.`
+                        : `${cifrasNaLetra.length} ocorrências identificadas. Existem cifras ou baixos que precisam ser corrigidos ou cadastrados.`}
                     </p>
                   )}
                 </div>
@@ -473,7 +628,9 @@ function Contribuir() {
               disabled={
                 enviando ||
                 cifrasNaLetra.length === 0 ||
-                acordesDesconhecidos.length > 0
+                acordesDesconhecidos.length > 0 ||
+                baixosInvalidos.length > 0 ||
+                baixosDesconhecidos.length > 0
               }
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-primary px-6 py-3.5 font-display font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
             >

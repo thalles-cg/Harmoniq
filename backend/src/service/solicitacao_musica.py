@@ -6,6 +6,7 @@ from src.model.artista import Artista
 from src.model.musica import Musica
 from src.model.musica_artista import MusicaArtista
 from src.model.musica_acorde import MusicaAcorde
+from src.model.nota import Nota
 from src.model.solicitacao_musica import SolicitacaoMusica
 from src.model.solicitacao_musica_acorde import SolicitacaoMusicaAcorde
 from src.model.usuario import Usuario
@@ -18,6 +19,9 @@ def _opcoes_solicitacao():
         joinedload(SolicitacaoMusica.usuario),
         selectinload(SolicitacaoMusica.acordes).joinedload(
             SolicitacaoMusicaAcorde.acorde
+        ),
+        selectinload(SolicitacaoMusica.acordes).joinedload(
+            SolicitacaoMusicaAcorde.nota_baixo
         ),
     )
 
@@ -32,19 +36,38 @@ def criar_solicitacao(
     if usuario is None:
         raise LookupError("Usuário não encontrado.")
 
-    acorde_ids = dados.acorde_ids
-
-    if not acorde_ids:
+    if not dados.acordes:
         raise ValueError("Informe pelo menos um acorde.")
 
-    acordes = (
-        db.query(Acorde)
+    acorde_ids = {
+        item.acorde_id
+        for item in dados.acordes
+    }
+
+    nota_baixo_ids = {
+        item.nota_baixo_id
+        for item in dados.acordes
+        if item.nota_baixo_id is not None
+    }
+
+    acordes_existentes = (
+        db.query(Acorde.id)
         .filter(Acorde.id.in_(acorde_ids))
         .all()
     )
 
-    if len(acordes) != len(set(acorde_ids)):
+    if len(acordes_existentes) != len(acorde_ids):
         raise ValueError("Um ou mais acordes informados não existem.")
+
+    if nota_baixo_ids:
+        notas_existentes = (
+            db.query(Nota.id)
+            .filter(Nota.id.in_(nota_baixo_ids))
+            .all()
+        )
+
+        if len(notas_existentes) != len(nota_baixo_ids):
+            raise ValueError("Uma ou mais notas de baixo informadas não existem.")
 
     try:
         solicitacao = SolicitacaoMusica(
@@ -59,12 +82,13 @@ def criar_solicitacao(
         db.add(solicitacao)
         db.flush()
 
-        for posicao, acorde_id in enumerate(acorde_ids):
+        for posicao, item in enumerate(dados.acordes):
             db.add(
                 SolicitacaoMusicaAcorde(
                     solicitacao_musica_id=solicitacao.id,
                     posicao=posicao,
-                    acorde_id=acorde_id,
+                    acorde_id=item.acorde_id,
+                    nota_baixo_id=item.nota_baixo_id,
                 )
             )
 
@@ -127,7 +151,6 @@ def buscar_solicitacao_por_id(
         .filter(SolicitacaoMusica.id == solicitacao_id)
         .first()
     )
-
 
 
 def aprovar_solicitacao(
@@ -199,6 +222,7 @@ def aprovar_solicitacao(
                     musica_id=musica.id,
                     posicao=item.posicao,
                     acorde_id=item.acorde_id,
+                    nota_baixo_id=item.nota_baixo_id,
                 )
             )
 
@@ -213,7 +237,6 @@ def aprovar_solicitacao(
     except Exception:
         db.rollback()
         raise
-
 
 
 def rejeitar_solicitacao(

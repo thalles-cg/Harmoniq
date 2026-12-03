@@ -13,12 +13,17 @@ export type SolicitanteResponse = {
   email: string;
 };
 
+export type SolicitacaoMusicaAcordeCreate = {
+  acorde_id: number;
+  nota_baixo_id: number | null;
+};
+
 export type SolicitacaoMusicaCreate = {
   titulo: string;
   artista_nome: string;
   letra: string;
   tom: string | null;
-  acorde_ids: number[];
+  acordes: SolicitacaoMusicaAcordeCreate[];
 };
 
 export type SolicitacaoMusicaResponse = {
@@ -34,10 +39,15 @@ export type SolicitacaoMusicaResponse = {
   acordes: {
     posicao: number;
     acorde_id: number;
+    nota_baixo_id: number | null;
     acorde: {
       id: number;
       nome_cifra: string;
     };
+    nota_baixo: {
+      id: number;
+      nome: string;
+    } | null;
   }[];
   usuario: SolicitanteResponse;
 };
