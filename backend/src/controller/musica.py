@@ -42,6 +42,12 @@ def buscar(db: Session, musica_id: int) -> Musica:
   return musica
 
 def buscar_repertorio(db: Session, nomes_acordes: list[str]) -> list[dict]:
+  nomes_acordes = [
+    acorde.strip()
+    for acorde in nomes_acordes
+    if acorde.strip()
+  ]
+
   if not nomes_acordes:
     raise HTTPException(
       status_code=400,
