@@ -419,6 +419,56 @@ def test_aprovar_solicitacao_transfere_acordes_para_catalogo(
     assert db.query(SolicitacaoMusicaAcorde).count() == 2
 
 
+def test_reverter_aprovacao_quando_falhar_criacao_dos_acordes(
+    db,
+    usuario,
+    acordes,
+    monkeypatch,
+):
+    acorde_c, _ = acordes
+
+    dados = criar_dados_solicitacao([
+        SolicitacaoMusicaAcordeCreate(acorde_id=acorde_c.id),
+    ])
+
+    solicitacao = criar_solicitacao(db, usuario.id, dados)
+
+    monkeypatch.setattr(
+        "src.service.solicitacao_musica.gerar_progressao_relativa",
+        lambda db, acordes, tom: "I",
+    )
+
+    adicionar_original = db.add
+
+    def adicionar_com_falha(objeto):
+        if isinstance(objeto, MusicaAcorde):
+            raise RuntimeError("Falha simulada ao criar acorde da música.")
+
+        adicionar_original(objeto)
+
+    monkeypatch.setattr(db, "add", adicionar_com_falha)
+
+    with pytest.raises(
+        RuntimeError,
+        match="Falha simulada",
+    ):
+        aprovar_solicitacao(db, solicitacao.id)
+
+    solicitacao_atualizada = db.query(SolicitacaoMusica).filter_by(
+        id=solicitacao.id
+    ).one()
+
+    assert solicitacao_atualizada.status == "PENDENTE"
+
+    assert db.query(Artista).count() == 0
+    assert db.query(Musica).count() == 0
+    assert db.query(MusicaArtista).count() == 0
+    assert db.query(MusicaAcorde).count() == 0
+
+    # A ocorrência original da solicitação deve ser preservada.
+    assert db.query(SolicitacaoMusicaAcorde).count() == 1
+
+
 def test_reutilizar_artista_existente_na_aprovacao(
     db,
     usuario,
