@@ -5,3 +5,6 @@
 
 # Variáveis de ambiente
 .env
+
+# Testes Python
+**/.pytest_cache/
