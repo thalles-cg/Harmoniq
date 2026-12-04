@@ -33,6 +33,12 @@ class SolicitacaoAcorde(Base):
     )
 
     motivo_rejeicao: Mapped[str | None] = mapped_column(Text,nullable=True)
+    acorde_id: Mapped[int | None] = mapped_column(
+        ForeignKey("acorde.id"),
+        nullable=True,
+        unique=True,
+    )
+
     data_envio: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

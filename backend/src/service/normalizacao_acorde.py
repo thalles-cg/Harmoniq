@@ -50,6 +50,7 @@ SUFIXOS = {
     "5": "5",
     "9": "9",
     "m9": "m9",
+    "7(4)": "7sus4",
 }
 
 def remover_caracteres_invisiveis(texto: str) -> str:
@@ -72,7 +73,6 @@ def remover_baixo_inversao(cifra: str) -> str:
             return cifra[:indice]
 
     return cifra
-
 
 def normalizar_acorde(cifra: str) -> str | None:
     cifra = remover_caracteres_invisiveis(cifra)
@@ -109,6 +109,15 @@ def normalizar_acorde(cifra: str) -> str | None:
     if meio_diminuto:
         return nota + "m7(b5)"
 
+    # A7(4) -> A7sus4.
+    # Esta regra precisa vir antes da regra genérica de dominantes.
+    if re.fullmatch(r"7\s*\(\s*4\s*\)", sufixo):
+        return nota + "7sus4"
+
+    # E4(7) -> Esus4.
+    if re.fullmatch(r"4\s*\(\s*7\s*\)", sufixo):
+        return nota + "sus4"
+
     # Dominantes com extensões: D7(9), G7(13) -> D7, G7.
     dominante_estendido = re.fullmatch(
         r"7\s*\([^()]*\)",
@@ -127,16 +136,8 @@ def normalizar_acorde(cifra: str) -> str | None:
     if menor_estendido:
         return nota + "m7"
 
-    # E4(7) -> Esus4.
-    if re.fullmatch(r"4\s*\(\s*7\s*\)", sufixo):
-        return nota + "sus4"
-
-    if re.fullmatch(r"7\s*\(\s*4\s*\)", sufixo):
-        return nota + "7sus4"
-
     # Padroniza sufixos conhecidos.
-    # Sufixos desconhecidos são preservados para permitir
-    # que o administrador cadastre novas qualidades.
+    # Sufixos desconhecidos são preservados.
     qualidade = SUFIXOS.get(sufixo, sufixo)
 
     return nota + qualidade
@@ -179,10 +180,10 @@ def interpretar_acorde_solicitacao(
 
 def normalizar_cifra_solicitacao(cifra: str) -> str | None:
     """
-    Normaliza apenas a fundamental e os aliases conhecidos.
+    Normaliza a fundamental e os aliases conhecidos.
 
-    Preserva sufixos desconhecidos e extensões para que
-    possam ser avaliados pelo administrador.
+    Preserva sufixos desconhecidos para que possam
+    ser avaliados pelo administrador.
     """
     interpretacao = interpretar_acorde_solicitacao(cifra)
 

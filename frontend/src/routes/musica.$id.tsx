@@ -52,6 +52,9 @@ function MusicaPage() {
   const nomeAlbum =
     typeof musica?.album === "object" ? musica.album?.titulo : musica?.album;
 
+  // Remove os colchetes das marcações sem alterar o conteúdo original.
+  const letraFormatada = musica?.letra?.replace(/\[([^\]]+)\]/g, "$1");
+
   return (
     <main className="min-h-dvh bg-background font-sans text-foreground pb-16">
       <div className="mx-auto flex w-full max-w-4xl flex-col px-4 py-6 sm:px-6">
@@ -118,9 +121,9 @@ function MusicaPage() {
 
             {/* Container da Cifra */}
             <div className="glass rounded-2xl p-6 sm:p-8 overflow-x-auto">
-              {musica.letra ? (
+              {letraFormatada ? (
                 <pre className="font-mono text-sm sm:text-base leading-relaxed text-foreground/90 whitespace-pre overflow-x-auto">
-                  {musica.letra}
+                  {letraFormatada}
                 </pre>
               ) : (
                 <p className="text-muted-foreground text-sm">

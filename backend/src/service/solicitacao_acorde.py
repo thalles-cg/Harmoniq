@@ -18,7 +18,6 @@ from src.service.normalizacao_acorde import (
     normalizar_cifra_solicitacao,
 )
 
-
 NOMES_NOTAS = {
     "C": "Dó",
     "C#": "Dó Sustenido",
@@ -34,12 +33,12 @@ NOMES_NOTAS = {
     "B": "Si",
 }
 
-
 def criar_solicitacao(
     db: Session,
     usuario_id: int,
     dados: SolicitacaoAcordeCreate,
 ) -> SolicitacaoAcorde:
+
     usuario = db.query(Usuario).filter(
         Usuario.id == usuario_id
     ).first()
@@ -105,7 +104,6 @@ def criar_solicitacao(
         db.rollback()
         raise
 
-
 def listar_solicitacoes_usuario(
     db: Session,
     usuario_id: int,
@@ -118,8 +116,6 @@ def listar_solicitacoes_usuario(
         .all()
     )
 
-
-
 def listar_todas_solicitacoes(
     db: Session,
 ) -> list[SolicitacaoAcorde]:
@@ -129,8 +125,6 @@ def listar_todas_solicitacoes(
         .order_by(SolicitacaoAcorde.data_envio.desc())
         .all()
     )
-
-
 
 def buscar_solicitacao(
     db: Session,
@@ -146,7 +140,6 @@ def buscar_solicitacao(
         )
         .first()
     )
-
 
 def aprovar_solicitacao(
     db: Session,
@@ -169,7 +162,6 @@ def aprovar_solicitacao(
                 "Esta solicitação já foi avaliada."
             )
 
-        # Normaliza a cifra solicitada e separa fundamental e sufixo.
         interpretacao = interpretar_acorde_solicitacao(
             solicitacao.nome_cifra
         )
@@ -181,7 +173,6 @@ def aprovar_solicitacao(
 
         nome_fundamental, sufixo_cifra = interpretacao
 
-        # Valida os dados informados pelo administrador.
         codigo = dados.codigo.strip()
         sufixo = dados.sufixo.strip()
         nome = dados.nome.strip()
@@ -199,7 +190,21 @@ def aprovar_solicitacao(
         if not descricao:
             raise ValueError("A descrição da qualidade é obrigatória.")
 
-        if sufixo != sufixo_cifra:
+        # Compara as cifras depois de normalizar seus sufixos.
+        # Exemplo: A7(4) e A7sus4 representam a mesma qualidade.
+        cifra_solicitada = normalizar_cifra_solicitacao(
+            solicitacao.nome_cifra
+        )
+
+        cifra_informada = normalizar_cifra_solicitacao(
+            nome_fundamental + sufixo
+        )
+
+        if (
+            cifra_solicitada is None
+            or cifra_informada is None
+            or cifra_informada.lower() != cifra_solicitada.lower()
+        ):
             raise ValueError(
                 f"O sufixo informado ('{sufixo}') não corresponde "
                 f"à cifra solicitada ('{sufixo_cifra}')."
@@ -233,7 +238,6 @@ def aprovar_solicitacao(
                 "A qualidade não pode possuir intervalos que representem a mesma nota."
             )
 
-        # Impede cadastrar uma qualidade que já existe.
         qualidade_existente = db.query(QualidadeAcorde).filter(
             (QualidadeAcorde.codigo == codigo)
             | (QualidadeAcorde.sufixo == sufixo)
@@ -244,7 +248,6 @@ def aprovar_solicitacao(
                 "Já existe uma qualidade cadastrada com esse código ou sufixo."
             )
 
-        # Carrega as 12 notas do catálogo.
         notas = db.query(Nota).all()
 
         notas_por_nome = {
@@ -265,13 +268,11 @@ def aprovar_solicitacao(
                 f"A nota fundamental '{nome_fundamental}' não existe."
             )
 
-        # Monta os nomes dos 12 acordes da nova qualidade.
         nomes_acordes = [
             nome_nota + sufixo
             for nome_nota in NOMES_NOTAS
         ]
 
-        # Evita gerar acordes que já estejam no catálogo.
         acordes_existentes = db.query(Acorde).filter(
             Acorde.nome_cifra.in_(nomes_acordes)
         ).all()
@@ -287,7 +288,6 @@ def aprovar_solicitacao(
                 f"alguns acordes já existem: {nomes_existentes}."
             )
 
-        # Cadastra a nova qualidade.
         qualidade = QualidadeAcorde(
             codigo=codigo,
             sufixo=sufixo,
@@ -299,8 +299,8 @@ def aprovar_solicitacao(
         db.add(qualidade)
         db.flush()
 
-        # Gera os 12 acordes e suas relações com as notas.
         novos_acordes = []
+        acorde_solicitado = None
 
         for nome_nota, nome_extenso in NOMES_NOTAS.items():
             fundamental = notas_por_nome[nome_nota]
@@ -320,11 +320,22 @@ def aprovar_solicitacao(
             )
 
             db.add(novo_acorde)
+
             novos_acordes.append(
                 (novo_acorde, pitch_classes)
             )
 
+            if nome_cifra.lower() == cifra_solicitada.lower():
+                acorde_solicitado = novo_acorde
+
         db.flush()
+
+        if acorde_solicitado is None:
+            raise ValueError(
+                "Não foi possível identificar o acorde correspondente à solicitação."
+            )
+
+        solicitacao.acorde_id = acorde_solicitado.id
 
         for acorde, pitch_classes in novos_acordes:
             for pitch_class in pitch_classes:
@@ -337,7 +348,6 @@ def aprovar_solicitacao(
                     )
                 )
 
-        # Finaliza a solicitação na mesma transação.
         solicitacao.status = "APROVADA"
         solicitacao.motivo_rejeicao = None
         solicitacao.data_avaliacao = func.now()
