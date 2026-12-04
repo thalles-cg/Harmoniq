@@ -237,12 +237,25 @@ O servidor ficará disponível em:
 
 Mantenha esse terminal aberto enquanto utilizar a aplicação.
 
+
 ### 4. Configurar e iniciar o frontend
 
-Abra **outro terminal**. Considerando que o terminal foi aberto na pasta `backend/`, acesse o frontend com:
+Em outro terminal, a partir do diretório `backend/`, acesse o diretório do frontend:
 
 ```powershell
 cd ..\frontend
+```
+
+Copie o arquivo `.env.example` para `.env`:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+O arquivo `.env.example` contém a configuração da URL da API:
+
+```env
+VITE_API_URL=http://127.0.0.1:8000
 ```
 
 Instale as dependências:
@@ -257,7 +270,8 @@ Inicie o servidor de desenvolvimento:
 npm run dev
 ```
 
-O Vite exibirá no terminal o endereço local para acessar a aplicação pelo navegador.
+O frontend estará disponível no endereço exibido pelo Vite no terminal, geralmente `http://localhost:8080`.
+
 
 ### 5. Configurar o reconhecimento de áudio (BTC)
 
