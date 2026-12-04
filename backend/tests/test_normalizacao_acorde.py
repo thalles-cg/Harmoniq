@@ -1,5 +1,9 @@
 ﻿import pytest
-from src.service.normalizacao_acorde import normalizar_acorde
+from src.service.normalizacao_acorde import (
+    interpretar_acorde_solicitacao,
+    normalizar_acorde,
+    normalizar_cifra_solicitacao,
+)
 
 @pytest.mark.parametrize(
     "entrada, esperado",
@@ -127,3 +131,105 @@ from src.service.normalizacao_acorde import normalizar_acorde
 )
 def test_normalizar_acorde(entrada, esperado):
     assert normalizar_acorde(entrada) == esperado
+
+@pytest.mark.parametrize(
+    "entrada, esperado",
+    [
+        # Notas fundamentais
+        ("C", ("C", "")),
+        ("Db", ("C#", "")),
+        ("Bbm", ("A#", "m")),
+        ("F#m7", ("F#", "m7")),
+
+        # Sufixos conhecidos preservados
+        ("C7M", ("C", "7M")),
+        ("Cm7M", ("C", "m7M")),
+        ("Cø", ("C", "ø")),
+        ("C°", ("C", "°")),
+
+        # Sufixos desconhecidos preservados
+        ("Cxyz", ("C", "xyz")),
+        ("Cabc", ("C", "abc")),
+        ("C7(9)", ("C", "7(9)")),
+
+        # Inversões
+        ("D/F#", ("D", "")),
+        ("Am/C", ("A", "m")),
+
+        # Espaços e caracteres invisíveis
+        (" C7M ", ("C", "7M")),
+        ("C\u200bmaj7", ("C", "maj7")),
+
+        # Barra dentro de parênteses não representa inversão
+        ("C7(foo/bar)", ("C", "7(foo/bar)")),
+    ],
+)
+def test_interpretar_acorde_solicitacao(entrada, esperado):
+    assert interpretar_acorde_solicitacao(entrada) == esperado
+
+
+@pytest.mark.parametrize(
+    "entrada",
+    [
+        "H7",
+        "X",
+        "",
+        "   ",
+        "123",
+        None,
+        123,
+    ],
+)
+def test_interpretar_acorde_solicitacao_invalido(entrada):
+    assert interpretar_acorde_solicitacao(entrada) is None
+
+
+@pytest.mark.parametrize(
+    "entrada, esperado",
+    [
+        # Notas e equivalências enarmônicas
+        ("Db", "C#"),
+        ("Bbm", "A#m"),
+
+        # Sufixos conhecidos
+        ("C7M", "Cmaj7"),
+        ("CM7", "Cmaj7"),
+        ("Cm7M", "Cm(maj7)"),
+        ("Bm7b5", "Bm7(b5)"),
+        ("Cø", "Cm7(b5)"),
+        ("C°", "Cdim"),
+        ("C+", "Caug"),
+        ("C2", "Csus2"),
+        ("C4", "Csus4"),
+
+        # Sufixos desconhecidos preservados
+        ("Cxyz", "Cxyz"),
+        ("Cabc", "Cabc"),
+        ("C7xyz", "C7xyz"),
+
+        # Inversões
+        ("D/F#", "D"),
+        ("Am/C", "Am"),
+
+        # Espaços e caracteres invisíveis
+        (" C7M ", "Cmaj7"),
+        ("C\u200bmaj7", "Cmaj7"),
+    ],
+)
+def test_normalizar_cifra_solicitacao(entrada, esperado):
+    assert normalizar_cifra_solicitacao(entrada) == esperado
+
+@pytest.mark.parametrize(
+    "entrada",
+    [
+        "H7",
+        "X",
+        "",
+        "   ",
+        "123",
+        None,
+        123,
+    ],
+)
+def test_normalizar_cifra_solicitacao_invalida(entrada):
+    assert normalizar_cifra_solicitacao(entrada) is None
