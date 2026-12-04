@@ -226,6 +226,53 @@ def test_aprovar_solicitacao_cria_12_acordes_e_associacoes(
     assert acorde_solicitado.nome_cifra == "Cadd9"
 
 
+def test_reverter_aprovacao_quando_falhar_criacao_das_associacoes(
+    db,
+    usuario,
+    notas,
+    monkeypatch,
+):
+    solicitacao = SolicitacaoAcorde(
+        usuario_id=usuario.id,
+        nome_cifra="Cadd9",
+        status="PENDENTE",
+    )
+
+    db.add(solicitacao)
+    db.commit()
+
+    adicionar_original = db.add
+
+    def adicionar_com_falha(objeto):
+        if isinstance(objeto, AcordeNota):
+            raise RuntimeError("Falha simulada ao criar associação.")
+
+        adicionar_original(objeto)
+
+    monkeypatch.setattr(db, "add", adicionar_com_falha)
+
+    with pytest.raises(
+        RuntimeError,
+        match="Falha simulada",
+    ):
+        aprovar_solicitacao(
+            db,
+            solicitacao.id,
+            criar_dados_aprovacao(),
+        )
+
+    solicitacao_atualizada = db.query(SolicitacaoAcorde).filter_by(
+        id=solicitacao.id
+    ).one()
+
+    assert solicitacao_atualizada.status == "PENDENTE"
+    assert solicitacao_atualizada.acorde_id is None
+
+    assert db.query(QualidadeAcorde).count() == 0
+    assert db.query(Acorde).count() == 0
+    assert db.query(AcordeNota).count() == 0
+
+
 def test_impedir_aprovacao_de_solicitacao_ja_avaliada(
     db,
     usuario,
