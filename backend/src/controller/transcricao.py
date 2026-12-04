@@ -49,7 +49,8 @@ def transcrever(arquivo: UploadFile) -> list[dict]:
 
     # Se o áudio não for .wav, converte para .wav antes de enviar ao BTC
     if extensao != ".wav":
-      caminho_wav = converter_para_wav(caminho_temporario)
+      caminho_wav = caminho_temporario.with_suffix(".wav")
+      converter_para_wav(caminho_temporario)
       arquivo_final = caminho_wav
     else:
       arquivo_final = caminho_temporario

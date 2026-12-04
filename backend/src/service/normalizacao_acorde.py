@@ -118,24 +118,6 @@ def normalizar_acorde(cifra: str) -> str | None:
     if re.fullmatch(r"4\s*\(\s*7\s*\)", sufixo):
         return nota + "sus4"
 
-    # Dominantes com extensões: D7(9), G7(13) -> D7, G7.
-    dominante_estendido = re.fullmatch(
-        r"7\s*\([^()]*\)",
-        sufixo,
-    )
-
-    if dominante_estendido:
-        return nota + "7"
-
-    # Menores com extensões: Em7(9), Am7(11) -> Em7, Am7.
-    menor_estendido = re.fullmatch(
-        r"m7\s*\([^()]*\)",
-        sufixo,
-    )
-
-    if menor_estendido:
-        return nota + "m7"
-
     # Padroniza sufixos conhecidos.
     # Sufixos desconhecidos são preservados.
     qualidade = SUFIXOS.get(sufixo, sufixo)

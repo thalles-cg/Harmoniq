@@ -42,6 +42,12 @@ def buscar(db: Session, musica_id: int) -> Musica:
   return musica
 
 def buscar_repertorio(db: Session, nomes_acordes: list[str]) -> list[dict]:
+  nomes_acordes = [
+    acorde.strip()
+    for acorde in nomes_acordes
+    if acorde.strip()
+  ]
+
   if not nomes_acordes:
     raise HTTPException(
       status_code=400,
@@ -60,8 +66,19 @@ def normalizar_grau(grau: str) -> str:
   acidente = grau[0] if grau.startswith(("b", "#")) else ""
   restante = grau[1:] if acidente else grau
 
-  # Remove os sufixos das qualidades cadastradas.
-  sufixos = ("dim7", "aug", "dim", "maj", "min", "9", "7")
+  # Sufixos mais específicos devem ser verificados primeiro.
+  sufixos = (
+    "minmaj7",
+    "dim7",
+    "maj7",
+    "min7",
+    "aug",
+    "dim",
+    "maj",
+    "min",
+    "9",
+    "7",
+  )
 
   for sufixo in sufixos:
     if restante.endswith(sufixo):

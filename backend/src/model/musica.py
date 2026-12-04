@@ -11,10 +11,32 @@ class Musica(Base):
   album_id: Mapped[int | None] = mapped_column(ForeignKey("album.id"))
   progressao_relativa: Mapped[str | None] = mapped_column(Text)
   tom: Mapped[str | None] = mapped_column(String(3), nullable=True)
-  
-  album: Mapped["Album | None"] = relationship(back_populates="musicas")
-  artistas: Mapped[list["MusicaArtista"]] = relationship(back_populates="musica")
-  generos: Mapped[list["MusicaGenero"]] = relationship(back_populates="musica")
-  acordes: Mapped[list["MusicaAcorde"]] = relationship(back_populates="musica")
-  interrupcoes: Mapped[list["MusicaInterrupcao"]] = relationship(back_populates="musica")
-  favoritos: Mapped[list["Favorito"]] = relationship(back_populates="musica")
+
+  album: Mapped["Album | None"] = relationship(
+    back_populates="musicas"
+  )
+
+  artistas: Mapped[list["MusicaArtista"]] = relationship(
+    back_populates="musica",
+    cascade="all, delete-orphan",
+  )
+
+  generos: Mapped[list["MusicaGenero"]] = relationship(
+    back_populates="musica",
+    cascade="all, delete-orphan",
+  )
+
+  acordes: Mapped[list["MusicaAcorde"]] = relationship(
+    back_populates="musica",
+    cascade="all, delete-orphan",
+  )
+
+  interrupcoes: Mapped[list["MusicaInterrupcao"]] = relationship(
+    back_populates="musica",
+    cascade="all, delete-orphan",
+  )
+
+  favoritos: Mapped[list["Favorito"]] = relationship(
+    back_populates="musica",
+    cascade="all, delete-orphan",
+  )
